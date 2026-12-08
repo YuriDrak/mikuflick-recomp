@@ -472,5 +472,20 @@ The device screen also has REPLAY ("RECORD THIS GAME", 180–465 × 765–808) a
 
 **Remaining visual differences [V by screenshot comparison]:** text is drawn with SDL_ttf and the bundled M+ 1p Bold (OFL) instead of the iOS system font (Hiragino/Helvetica, regular weight in the licence, counters and credits) that `TexTextManager` used; help text y is placed from the M+ ascent (within about 2 px). Not reproduced: SHOP, the PV playlist editor, REPLAY and Twitter, the Game Center sheets, the tutorial-movie and help-scroll-handle buttons, and the cubes on RESULTS/RECORDS. After a cancelling move, the pressed look of PLAY, Back and MODE CHANGE stays until release (only firing is cancelled). The cover-flow spring constant is tuned by eye **[H]**.
 
+### 6.10 4-inch (16:9) layout [D]
+
+The original supports the iPhone 5's 640×1136 screen. In the port it is the DISPLAY → 16:9 ASPECT option.
+
+* **`DisplayManager` (@0x7b8e4).** On a 568-pt screen: DisplayType 1, `GetAdjustOfs` 88, `GetBottomOfs` 176, `Get4inchAdjustOfs` 176, `GetFullScreenHeight` 1136.
+  * `SetDisplayOfs:1` keeps these offsets.
+  * `SetDisplayOfs:2` zeroes them and shifts the GL view by −44 pt, so 640×960 is centred.
+* **`SceneManager AdjustDisplay`.** Picks mode 1 (tall layout) for the game (scene 2) and the PV view (4) when `StatusData IsMirroring` is set; every other scene uses mode 2. **Menus are therefore always 640×960, centred.**
+* **Tall game layout.** Traced with `tools/calls_named.sh` at `BOTTOM=0` and `BOTTOM=176` (`ADJUST`, `ADJ4`, `FSH` likewise), then diffed. Everything below the score moves down by 176: judge circle, lanes, notes, combo, mic, input guide, flick keys (`pos + GetBottomOfs`), pause band and buttons, PV lyrics. The score, the tension gauge and the top HUD stay. Fades and dims cover the full 1136 rows. The port draws the 640×960 playfield in a viewport offset by 176 (`view_playfield`).
+  * [H] The hit effects (popup, pulse) also move with it, although some take `GetBottomOfs` at init rather than at render.
+* **Movie (`CriManager Exec` @0x21114, `IsMirroring`).** The 640×960 movie is drawn at the top. The 176 rows below it show the movie's bottom 88 source rows flipped vertically, with the vertex shade ramping 0x90 → 0x60 (a reflection). The port draws it as one `SDL_RenderGeometry` quad with flipped texture coordinates and the same vertex shade (`game.c draw_movie`).
+* **`TouchChangeAspect` (DISPLAY, type 0x3a; see §6.6).** On a DisplayType 1 device both phones are shown: Type 0 "3:2 ASPECT", Type 1 "16:9 ASPECT", the selected one in the large texture, with `OfsX` 0. On a 3:2 device only Type 0 shows, moved right by 104 and locked (`m_Enable` 0).
+  * The port offers the choice when the window or screen is at least 1.6 times as tall as it is wide (`TALL_MIN_ASPECT`).
+  * The setting is saved as `opt tall` (default on).
+
 ## 7. Still to analyse
 `ReplayManager` format, PV-mode lyric rendering details (`TexTextManager`), unlock progression rules, and the rest of the save format (`MikuFlick2.dat`; the music pack part is in §5.14). None of these is needed for core gameplay.

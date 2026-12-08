@@ -63,7 +63,13 @@ The Android build is described in `../android/README.md`. The iOS build is descr
 
 ## Display
 
-The game is laid out on the original 640×960 (2:3) screen. It is drawn into an off-screen 640×960 image that is shown centred and scaled to fit the window (`src/view.c`), so the keys and touch areas never move. On screens that are taller or wider than 2:3 (most phones, wide monitors in fullscreen), the bars around it show a blurred, darkened copy of the song video, or of the menu. On phones (iOS, Android) the bars stay black during a song and the menu blur is dimmer. Mouse and touch positions are mapped back through the same rectangle.
+The game is laid out on the original 640×960 (2:3) screen. It is drawn into an off-screen image that is shown centred and scaled to fit the window (`src/view.c`), so the keys and touch areas never move. The image is rendered at its on-screen pixel size, so sprites, video and text stay sharp.
+
+On tall screens (phones, or a window at least 1.6× as tall as it is wide), songs and the PV viewer use the original game's iPhone 5 layout, 640×1136 (16:9):
+* the video at the top, with its mirrored reflection below;
+* the play area moved down by 176 px.
+
+OPTIONS → DISPLAY switches between 3:2 ASPECT and 16:9 ASPECT; the choice only appears on tall screens. Menus stay 640×960, as in the original. On screens that are taller or wider than 2:3 (most phones, wide monitors in fullscreen), the bars around it show a blurred, darkened copy of the song video, or of the menu. On phones (iOS, Android) the bars stay black during a song and the menu blur is dimmer. Mouse and touch positions are mapped back through the same rectangle.
 
 ## Media decoding
 

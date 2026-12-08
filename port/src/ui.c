@@ -974,6 +974,9 @@ static void opt_store(UiState *u) {
     mixer_set_bgm(u->opt->bgm_volume);
 }
 
+/* TouchChangeAspect m_Enable: the 3:2 / 16:9 choice exists only on screens tall enough for the 4-inch layout */
+static bool aspect_choice(void) { return view_output_aspect() >= TALL_MIN_ASPECT; }
+
 static float clamp01(float v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 
 /* change the focused row of a sub page by d (-1/+1); toggles for on/off rows */
@@ -991,7 +994,10 @@ static void opt_adjust(UiState *u, int d) {
         else if (u->opt_row == 1) o->guide_panel = d < 0;
         else o->flower = d < 0;
         break;
-    case OPT_DISPLAY: o->pause_button = d < 0; break;
+    case OPT_DISPLAY:
+        if (aspect_choice() && u->opt_row == 0) o->tall = d > 0;   /* 3:2 left, 16:9 right */
+        else o->pause_button = d < 0;
+        break;
     case OPT_HELP:   /* TouchButton HelpPage @0x45200: page +-1 clamped 0..9, setPage (the arrow at an end is hidden) */
         if (u->help_page + d >= 0 && u->help_page + d < HELP_PAGES) {
             u->help_page += d;
@@ -1011,6 +1017,7 @@ static void opt_adjust(UiState *u, int d) {
 
 static int opt_rows(int mode) {
     if (mode == OPT_DLC) return 1;
+    if (mode == OPT_DISPLAY) return aspect_choice() ? 2 : 1;   /* ASPECT, DISPLAY PAUSE */
     return mode == OPT_AUDIO || mode == OPT_KEYBOARD ? 3 : 1;
 }
 
@@ -1649,10 +1656,18 @@ static int option_event(UiState *u, const SDL_Event *e) {
                 }
             break;
         }
-        case OPT_DISPLAY: /* TouchPauseEnable VISIBLE / INVISIBLE */
+        case OPT_DISPLAY: /* TouchChangeAspect 3:2 / 16:9 (tall screens only), TouchPauseEnable VISIBLE / INVISIBLE */
+            if (aspect_choice())
+                for (int b = 0; b < 2; b++)
+                    if (tapped(u, b ? 339 : 136, 301, 165, 330, mx, my)) {
+                        u->opt_row = 0;
+                        u->opt->tall = b == 1;
+                        opt_store(u);
+                        play_sound(u->as, SE_BUTTON);
+                    }
             for (int b = 0; b < 2; b++)
                 if (tapped(u, b ? 458 : 322, 690, 136, 160, mx, my)) {
-                    u->opt_row = 0;
+                    u->opt_row = opt_rows(OPT_DISPLAY) - 1;
                     u->opt->pause_button = b == 0;
                     opt_store(u);
                     play_sound(u->as, SE_BUTTON);
@@ -1771,14 +1786,26 @@ static void render_option(UiState *u) {
         break;
     }
     case OPT_DISPLAY: {
-        /* TouchChangeAspect @0x7bfd8: 3:2 device, so only the 3:2 phone (UI_tex_09 s_TexPos[0]) shows,
-           centred; its label sits under it at y 610 */
+        /* TouchChangeAspect Render @0x7bfd8 (UI_tex_09 s_Pos @0x13c608, s_TexPos @0x13c628): on a 3:2 screen
+           only the 3:2 phone shows, moved right by 104 (centred); on tall screens (DisplayType 1) both
+           phones show, the selected one large (TexIdx 2*Type + !selected), labels under them at y 610 */
         const Atlas *u9 = &u->as->ui9;
-        if (u9->tex) {
-            SDL_Rect ph = {290, 0, 165, 293};
-            spr_tl_rect(r, u9, &ph, 240, 310, 165, 293, 255);
+        static const int apos[4][2] = {{136, 310}, {156, 333}, {339, 301}, {359, 324}};
+        static const int atex[4][4] = {{290, 0, 165, 293}, {0, 266, 125, 247}, {125, 0, 165, 311}, {0, 0, 125, 265}};
+        static const char *alabel[2] = {"3:2 ASPECT", "16:9 ASPECT"};
+        bool choice = aspect_choice();
+        for (int ty = 0; ty < (choice ? 2 : 1); ty++) {
+            bool sel = !choice || o->tall == (ty == 1);
+            int idx = 2 * ty + !sel;
+            float ox = choice ? 0.0f : 104.0f;
+            const int *p = apos[idx], *t = atex[idx];
+            if (u9->tex) {
+                SDL_Rect src = {t[0], t[1], t[2], t[3]};
+                spr_tl_rect(r, u9, &src, p[0] + ox, (float)p[1], (float)t[2], (float)t[3], 255);
+            }
+            font_draw(r, alabel[ty], p[0] + ox + t[2] * 0.5f, 616, sel ? 2.6f : 2.1f,
+                      sel ? WHITE : (SDL_Color){204, 204, 204, 255}, 0);
         }
-        font_draw(r, "3:2 ASPECT", 320, 616, 2.6f, WHITE, 0);
         /* TouchPauseEnable Render @0x7c6e0: divider (31,783) 578x3 behind the previews (only the gap
            between them shows), "DISPLAY PAUSE" at (60,744), VISIBLE (No0) / INVISIBLE (No1) previews;
            the selected one is the large 135x115 face, labels centred under each (grey when not selected) */
@@ -1799,7 +1826,12 @@ static void render_option(UiState *u) {
             font_draw(r, plabel[no], p[0] + t[2] * 0.5f, (float)(t[3] + 711), selected ? 2.6f : 2.1f,
                       selected ? WHITE : (SDL_Color){204, 204, 204, 255}, 0);
         }
-        if (u->menu_kbd && u->opt_row == 0) {
+        if (u->menu_kbd && choice && u->opt_row == 0) {
+            SDL_SetRenderDrawColor(r, 255, 240, 120, 255);
+            SDL_FRect fa = {130, 296, 380, 350};
+            SDL_RenderDrawRectF(r, &fa);
+        }
+        if (u->menu_kbd && u->opt_row == opt_rows(OPT_DISPLAY) - 1) {
             SDL_SetRenderDrawColor(r, 255, 240, 120, 255);
             SDL_FRect fr = {318, 692, 280, 158};
             SDL_RenderDrawRectF(r, &fr);

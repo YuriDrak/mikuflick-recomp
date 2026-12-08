@@ -66,6 +66,7 @@ void save_load(SaveData *s, const char *dir, const GameData *gd) {
     s->gd = gd;
     s->opt.pause_button = true;   /* saves written before DISPLAY PAUSE existed */
     s->opt.show_dlc = true;
+    s->opt.tall = true;           /* saves written before DISPLAY ASPECT existed */
     snprintf(s->dlc_url, sizeof s->dlc_url, "%s", DLC_DEFAULT_URL);
     for (int i = 0; i < MAX_SONGS; i++)
         for (int d = 0; d < NUM_DIFF; d++) s->rec[i][d].rank = -1;
@@ -104,6 +105,7 @@ void save_load(SaveData *s, const char *dir, const GameData *gd) {
             else if (!strcmp(key, "flower")) o->flower = fv != 0;
             else if (!strcmp(key, "guide_panel")) o->guide_panel = fv != 0;
             else if (!strcmp(key, "pause_button")) o->pause_button = fv != 0;
+            else if (!strcmp(key, "tall")) o->tall = fv != 0;
             else if (!strcmp(key, "show_dlc")) o->show_dlc = fv != 0;
         }
     }
@@ -124,7 +126,7 @@ void save_write(const SaveData *s) {
                 o->fail_sound);
         fprintf(f, "opt left_hand %d\nopt keyboard %d\nopt flower %d\nopt guide_panel %d\nopt pause_button %d\n",
                 o->left_hand, o->keyboard, o->flower, o->guide_panel, o->pause_button);
-        fprintf(f, "opt show_dlc %d\n", o->show_dlc);
+        fprintf(f, "opt show_dlc %d\nopt tall %d\n", o->show_dlc, o->tall);
     }
     if (s->dlc_url[0] && strcmp(s->dlc_url, DLC_DEFAULT_URL)) fprintf(f, "url %s\n", s->dlc_url);   /* a pasted link */
     for (int i = 0; i < MAX_SONGS; i++) {

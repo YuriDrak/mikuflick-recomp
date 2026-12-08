@@ -120,9 +120,11 @@ function asfloat(rv,   f) { if (rv ~ /^f/) return substr(rv, 2) + 0; f = bits2fl
         for (k in R) if (k ~ /^r([0-3]|12)$/) delete R[k]
         delete SEL["r0"]; delete SEL["r1"]
         for (k in S) delete S[k]
-        if (sel ~ /^GetBottomOfs$/) R["r0"] = 0
+        if (sel ~ /^GetBottomOfs$/) R["r0"] = "f" (BOTTOM + 0)          # -v BOTTOM=176 for the 4-inch layout
+        if (sel ~ /^GetAdjustOfs$/) R["r0"] = "f" (ADJUST + 0)
+        if (sel ~ /^Get4inchAdjustOfs$/) R["r0"] = "f" (ADJ4 + 0)
         if (sel ~ /^GetUIAlpha$|^GetInterludeUIAlpha$|^GetFullScreenHeight$/) delete R["r0"]
-        if (sel ~ /^GetFullScreenHeight$/) R["r0"] = "f960"
+        if (sel ~ /^GetFullScreenHeight$/) R["r0"] = "f" (FSH ? FSH : 960)
     } else if (o[1] ~ /^r([0-9]|1[0-2]|lr)$/ && ins !~ /^(str|cmp|cmn|tst|b|vstr|push|pop|it)/) {
         delete R[o[1]]
     }

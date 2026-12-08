@@ -13,6 +13,8 @@
 
 #define LOGICAL_W 640
 #define LOGICAL_H 960
+#define TALL_H 1136               /* DisplayManager GetFullScreenHeight on 4-inch devices */
+#define TALL_MIN_ASPECT 1.6f   /* output height/width from which tall mode is offered (3:2 = 1.5, 16:9 = 1.78) */
 #define TICKS_PER_SEC 30          /* gameplay tick rate (PlayCnt) */
 #define NUM_DIFF 5                /* Easy Normal Hard Extreme BreakTheLimit */
 #define DIFF_BREAK 4
@@ -205,6 +207,12 @@ void view_begin(SDL_Renderer *ren);
 void view_present(SDL_Renderer *ren, SDL_Texture *backdrop);
 void view_window_to_logical(SDL_Renderer *ren, float wx, float wy, float *lx, float *ly); /* window points */
 void view_capture_size(SDL_Renderer *ren, int *w, int *h);   /* size SDL_RenderReadPixels returns */
+/* tall mode: the iPhone 5 (4-inch) 640x1136 layout for the game / PV view (re_notes §6) */
+void view_set_tall(bool tall);          /* requested per frame, applied at view_begin */
+int view_height(void);                  /* current logical height: 960 or 1136 */
+int view_bottom_ofs(void);              /* DisplayManager GetBottomOfs: 0 or 176 */
+float view_output_aspect(void);         /* window height / width */
+void view_playfield(SDL_Renderer *ren, bool on);   /* viewport moved down by GetBottomOfs (on) or full */
 
 /* ---------------- assets ---------------- */
 typedef struct {
@@ -236,6 +244,7 @@ typedef struct {
     bool flower;             /* KEYBOARD: flick "flower" guide around a held key */
     bool guide_panel;        /* KEYBOARD: guide cursor/arrow on the next key */
     bool pause_button;       /* DISPLAY PAUSE: draw the in-game pause button (TouchPauseEnable) */
+    bool tall;               /* DISPLAY ASPECT 16:9: 640x1136 game/PV layout on tall screens (StatusData IsMirroring) */
     bool show_dlc;           /* port-only DLC page (title SHOP slot): list the DLC songs in music/PV select */
     /* PV viewer (ScenePVSelect / ScenePVView): set by the UI before starting playback */
     bool pv_mode, pv_lyrics, pv_karaoke, pv_loop, pv_shuffle;

@@ -138,10 +138,19 @@ static bool latin_text(const char *text) {
     return true;
 }
 
+/* Render scale of the current target (view.c draws scenes at the on-screen size through SDL_RenderSetScale):
+   glyphs are rasterised at size*rs and drawn at the logical size, so text is as sharp as the screen. */
+static float text_rs(SDL_Renderer *ren) {
+    float sx = 1.0f, sy = 1.0f;
+    SDL_RenderGetScale(ren, &sx, &sy);
+    return sy > 1.0f ? sy : 1.0f;
+}
+
 /* size: legacy bitmap scale (7*scale px cap height); y is the top of the capitals; align -1/0/1 */
 void font_draw(SDL_Renderer *ren, const char *text, float x, float y, float scale, SDL_Color col, int align) {
     if (!T.ok || !text[0]) { bitmap_font_draw(ren, text, x, y, scale, col, align); return; }
-    int px = (int)(scale * 10.0f + 0.5f);
+    float rs = text_rs(ren);
+    int px = (int)(scale * 10.0f * rs + 0.5f);
     Entry *e = lookup(ren, text, px, col, false);
     Entry *sh = lookup(ren, text, px, (SDL_Color){0, 0, 0, 255}, true);
     if (!e) { bitmap_font_draw(ren, text, x, y, scale, col, align); return; }
@@ -149,7 +158,7 @@ void font_draw(SDL_Renderer *ren, const char *text, float x, float y, float scal
        (title menu, result labels) the same Latin strings come out 7-11% wider, so condense those to
        match. Japanese text (PV lyrics) was not measured and keeps the font's own proportions. */
     bool latin = latin_text(text);
-    float w = (float)e->w * (latin ? 0.93f : 1.0f), h = (float)e->h;
+    float w = (float)e->w / rs * (latin ? 0.93f : 1.0f), h = (float)e->h / rs;
     float dx = align < 0 ? x : align == 0 ? x - w / 2 : x - w;
     float dy = y - h * 0.2f;   /* TTF line box starts above the cap height */
     if (sh) {
@@ -171,10 +180,11 @@ void font_draw_plain(SDL_Renderer *ren, const char *text, float x, float y, floa
    the original's help/licence lines fit their width with the narrower iOS font */
 void font_draw_plain_fit(SDL_Renderer *ren, const char *text, float x, float y, float scale, SDL_Color col, int align,
                          float max_w) {
-    Entry *e = T.ok && text[0] ? lookup(ren, text, (int)(scale * 10.0f + 0.5f), col, false) : NULL;
+    float rs = text_rs(ren);
+    Entry *e = T.ok && text[0] ? lookup(ren, text, (int)(scale * 10.0f * rs + 0.5f), col, false) : NULL;
     if (!e) { bitmap_font_draw(ren, text, x, y, scale, col, align); return; }
     bool latin = latin_text(text);   /* same Latin condensing as font_draw */
-    float w = (float)e->w * (latin ? 0.93f : 1.0f), h = (float)e->h;
+    float w = (float)e->w / rs * (latin ? 0.93f : 1.0f), h = (float)e->h / rs;
     if (max_w > 0.0f && w > max_w) w = max_w;
     SDL_FRect d = {align < 0 ? x : align == 0 ? x - w / 2 : x - w, y - h * 0.2f, w, h};
     SDL_SetTextureAlphaMod(e->tex, col.a);
@@ -183,9 +193,10 @@ void font_draw_plain_fit(SDL_Renderer *ren, const char *text, float x, float y, 
 
 /* width font_draw_plain draws text with (col: the colour it is drawn in, so the texture is cached once) */
 float font_plain_width(SDL_Renderer *ren, const char *text, float scale, SDL_Color col) {
-    Entry *e = T.ok && text[0] ? lookup(ren, text, (int)(scale * 10.0f + 0.5f), col, false) : NULL;
+    float rs = text_rs(ren);
+    Entry *e = T.ok && text[0] ? lookup(ren, text, (int)(scale * 10.0f * rs + 0.5f), col, false) : NULL;
     if (!e) return text[0] ? (float)strlen(text) * 6 * scale - scale : 0.0f;   /* bitmap_font_draw */
-    return (float)e->w * (latin_text(text) ? 0.93f : 1.0f);
+    return (float)e->w / rs * (latin_text(text) ? 0.93f : 1.0f);
 }
 
 bool text_has_glyph(Uint32 cp) {

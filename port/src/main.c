@@ -656,7 +656,7 @@ int main(int argc, char **argv) {
     const char *gamedata = "port/data/gamedata.txt";
     char datadir[1024] = "";
     Options opt = {.input_timing = 0, .bgm_volume = 1.0f, .se_volume = 1.0f, .fail_sound = true, .left_hand = false,
-                   .keyboard = 0, .flower = true, .guide_panel = true, .pause_button = true, .show_dlc = true, .autoplay = false, .autoplay_input = false,
+                   .keyboard = 0, .flower = true, .guide_panel = true, .pause_button = true, .tall = true, .show_dlc = true, .autoplay = false, .autoplay_input = false,
                    .start_song = -1, .start_diff = 1};
     bool cli_timing = false, cli_bgm = false, cli_se = false, cli_fail = false;
     bool exit_after = false, fullscreen = false;
@@ -873,6 +873,7 @@ int main(int argc, char **argv) {
         opt.flower = save.opt.flower;
         opt.guide_panel = save.opt.guide_panel;
         opt.pause_button = save.opt.pause_button;
+        opt.tall = save.opt.tall;
         opt.show_dlc = save.opt.show_dlc;
         mixer_set_master(1.0f, opt.se_volume);
         mixer_set_bgm(opt.bgm_volume);
@@ -1003,6 +1004,7 @@ int main(int argc, char **argv) {
             int cnt = trans_frame(&tr);
             if (!tr.switched && cnt >= FADE_FRAMES / 2) {   /* ChangeScene at the peak of the fade */
                 if (tr.loading) {   /* the next scene's setup blocks: show the loading screen meanwhile */
+                    view_set_tall(false);
                     view_begin(ren);
                     render_loading(ren, &as, 1.0f);
                     view_present(ren, NULL);
@@ -1086,6 +1088,10 @@ int main(int argc, char **argv) {
         if (next == SCENE_QUIT) { scene = SCENE_QUIT; continue; }
         if (next >= 0) trans_start(&tr, scene, next, NULL);   /* NextScene: fade, switch at the peak */
 
+        /* SceneManager AdjustDisplay: on tall screens the game and the PV view use the 4-inch 640x1136
+           layout (DisplayManager SetDisplayOfs:1, with the DISPLAY ASPECT 16:9 option); menus stay
+           640x960 (SetDisplayOfs:2) */
+        view_set_tall(opt.tall && scene == SCENE_GAME && game && view_output_aspect() >= TALL_MIN_ASPECT);
         view_begin(ren);
         /* a song that was just set up stays black until the scene change has faded in */
         bool game_held = tr.on && tr.switched && scene == SCENE_GAME;

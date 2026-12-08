@@ -324,8 +324,10 @@ void pvview_render(SDL_Renderer *r, Assets *as, const Options *opt, bool paused,
     }
     /* m_Fade: RenderRect2D(0, 0, z -9.5, 640, GetFullScreenHeight, black with alpha m_Fade) */
     if (S.fade > 0.0f) {
+        view_playfield(r, false);   /* the whole GetFullScreenHeight, not just the playfield */
         SDL_SetRenderDrawColor(r, 0, 0, 0, a255(S.fade));
         SDL_RenderFillRect(r, NULL);
+        view_playfield(r, true);
     }
     if (paused) draw_menu(r, as);
     draw_arrow(r, as);

@@ -701,14 +701,14 @@ static void autoplay_input(Game *g) {
         } else {
             float x = g->gd->board[n->board].px + KEY_W / 2.0f, y = g->gd->board[n->board].py + KEY_H / 2.0f;
             memset(&e, 0, sizeof e);
-            e.type = SDL_MOUSEBUTTONDOWN; e.button.button = SDL_BUTTON_LEFT; e.button.x = (int)x; e.button.y = (int)y;
+            e.type = SDL_MOUSEBUTTONDOWN; e.button.button = SDL_BUTTON_LEFT; e.button.x = (int)x; e.button.y = (int)y + view_bottom_ofs();
             game_event(g, &e);
             memset(&e, 0, sizeof e);
-            e.type = SDL_MOUSEMOTION; e.motion.x = (int)(x + dxy[n->flick][0]); e.motion.y = (int)(y + dxy[n->flick][1]);
+            e.type = SDL_MOUSEMOTION; e.motion.x = (int)(x + dxy[n->flick][0]); e.motion.y = (int)(y + dxy[n->flick][1]) + view_bottom_ofs();
             game_event(g, &e);
             memset(&e, 0, sizeof e);
             e.type = SDL_MOUSEBUTTONUP; e.button.button = SDL_BUTTON_LEFT;
-            e.button.x = (int)(x + dxy[n->flick][0]); e.button.y = (int)(y + dxy[n->flick][1]);
+            e.button.x = (int)(x + dxy[n->flick][0]); e.button.y = (int)(y + dxy[n->flick][1]) + view_bottom_ofs();
             game_event(g, &e);
         }
         return; /* one note per frame, like a human */
@@ -858,7 +858,19 @@ static void pbtn_release(Game *g, float x, float y) {
     enter_pause(g, true);
 }
 
+/* Events arrive in screen (logical) coordinates; in the tall layout the playfield sits GetBottomOfs lower,
+   so mouse coordinates are moved into playfield space here (touch is converted in game_event_pf). */
+static void game_event_pf(Game *g, const SDL_Event *e);
 void game_event(Game *g, const SDL_Event *e) {
+    int ofs = view_bottom_ofs();
+    if (ofs == 0) { game_event_pf(g, e); return; }
+    SDL_Event ev = *e;
+    if (ev.type == SDL_MOUSEBUTTONDOWN || ev.type == SDL_MOUSEBUTTONUP) ev.button.y -= ofs;
+    else if (ev.type == SDL_MOUSEMOTION) ev.motion.y -= ofs;
+    game_event_pf(g, &ev);
+}
+
+static void game_event_pf(Game *g, const SDL_Event *e) {   /* mouse coords in playfield space */
     if (!g->loaded || g->finished) return;
     g->evt_dcnt = 0;
     if (!g->paused && !g->opt->pv_mode &&
@@ -963,6 +975,7 @@ void game_event(Game *g, const SDL_Event *e) {
         SDL_GetWindowSize(SDL_RenderGetWindow(g->ren), &ww, &wh);
         float lx, ly;
         view_window_to_logical(g->ren, e->tfinger.x * ww, e->tfinger.y * wh, &lx, &ly);
+        ly -= (float)view_bottom_ofs();   /* tall layout: playfield at y + GetBottomOfs */
         if (e->type == SDL_FINGERDOWN) {
             if (pbtn_hit_g(g, lx, ly) && !g->pbtn_down) {   /* TouchPause touchDown */
                 g->pbtn_down = true;
@@ -1324,6 +1337,36 @@ static void draw_flower(Game *g, int key, int dir, Uint8 alpha) {
     }
 }
 
+/* The movie at 640x960 at the top. In tall mode (4-inch layout with IsMirroring, CriManager Exec @0x21114)
+   a second quad fills the 176 px below it: the movie's bottom 88 source rows flipped vertically, with the
+   vertex shade going from 0x90 at the seam to 0x60 at the bottom (drawn as 8 shaded slices here). */
+static void draw_movie(SDL_Renderer *r, SDL_Texture *vt) {
+    SDL_FRect full = {0, 0, LOGICAL_W, LOGICAL_H};
+    SDL_RenderCopyF(r, vt, NULL, &full);
+    int extra = view_bottom_ofs();
+    if (extra <= 0) return;
+    int tw = 0, th = 0;
+    if (SDL_QueryTexture(vt, NULL, NULL, &tw, &th) != 0 || th <= 0) return;
+    /* one quad, flipped through its texture coordinates, shaded 0x90 at the top to 0x60 at the bottom
+       through the vertex colours, as the original does (slices left seams between them) */
+    float v1 = 1.0f, v0 = 1.0f - (float)extra / LOGICAL_H;   /* the movie's bottom 88 of 480 rows */
+    float y0 = LOGICAL_H, y1 = (float)(LOGICAL_H + extra);
+    SDL_Color top = {0x90, 0x90, 0x90, 255}, bot = {0x60, 0x60, 0x60, 255};
+    SDL_Vertex vx[4] = {
+        {{0, y0}, top, {0, v1}}, {{LOGICAL_W, y0}, top, {1, v1}},
+        {{0, y1}, bot, {0, v0}}, {{LOGICAL_W, y1}, bot, {1, v0}},
+    };
+    static const int idx[6] = {0, 1, 2, 1, 3, 2};
+    if (SDL_RenderGeometry(r, vt, vx, 4, idx, 6) != 0) {
+        /* no geometry support: an unshaded flipped copy */
+        SDL_Rect src = {0, (int)lroundf(th * v0), tw, (int)lroundf(th * (v1 - v0))};
+        SDL_FRect dst = {0, y0, LOGICAL_W, (float)extra};
+        SDL_SetTextureColorMod(vt, 0x78, 0x78, 0x78);
+        SDL_RenderCopyExF(r, vt, &src, &dst, 0, NULL, SDL_FLIP_VERTICAL);
+        SDL_SetTextureColorMod(vt, 255, 255, 255);
+    }
+}
+
 void game_render(Game *g) {
     SDL_Renderer *r = g->ren;
     Assets *as = g->as;
@@ -1331,14 +1374,14 @@ void game_render(Game *g) {
     SDL_RenderClear(r);
 
     SDL_Texture *vt = video_texture(g->video);
-    if (vt) {
-        SDL_FRect full = {0, 0, LOGICAL_W, LOGICAL_H};
-        SDL_RenderCopyF(r, vt, NULL, &full);
-    }
+    if (vt) draw_movie(r, vt);
 
     if (g->opt->pv_mode) {
-        /* ScenePVView: full-screen movie; lyrics, pause button/menu, fade and swipe arrows in pvview.c */
+        /* ScenePVView: full-screen movie; lyrics, pause button/menu, fade and swipe arrows in pvview.c,
+           all at GetBottomOfs in the tall layout */
+        view_playfield(r, true);
         pvview_render(r, as, g->opt, g->paused, vt != NULL, g->lyric);
+        view_playfield(r, false);
         return;
     }
     const Atlas *g1 = &as->game1, *ef = &as->effect1;
@@ -1348,6 +1391,8 @@ void game_render(Game *g) {
     /* --- WindowGameWindow Render: HUD --- */
     draw_score(g, g->stage_score + g->combo_score);
     draw_highscore(g, g->highscore);
+    /* everything below the score uses y + GetBottomOfs in the original (176 in the 4-inch layout) */
+    view_playfield(r, true);
 
     /* judge circle (@0x3a390-0x3a592): charactercircle_int (TP 0x124) at (-2,408) with the interlude alpha
        while it is > 0; then, only while GetUIAlpha > 0 (@0x3a474), charactercircle (TP 0x123) at (8,421)
@@ -1582,6 +1627,7 @@ void game_render(Game *g) {
     }
 
     /* WindowGameWindow Render: m_Fade black over the whole game screen (the song's fade-in) */
+    view_playfield(r, false);   /* fade / pause dim cover GetFullScreenHeight */
     if (g->fade > 0.0f) {
         SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
         SDL_SetRenderDrawColor(r, 0, 0, 0, a255(g->fade));
@@ -1593,6 +1639,7 @@ void game_render(Game *g) {
         /* PauseRenderFunc_Enable @0x38ff4: 30% black (GetColor 0.3,0,0,0 = alpha 77) + menugradation band from y=374 */
         SDL_SetRenderDrawColor(r, 0, 0, 0, 77);
         SDL_RenderFillRect(r, NULL);
+        view_playfield(r, true);   /* band and buttons at y + GetBottomOfs */
         const Frame *mg = atlas_find(g1, "menugradation");
         spr_tl_wh(r, g1, "menugradation", 0, 374, 640, mg ? (float)mg->r.h : 586, 255);
         static const char *labels[3] = {"RESUME", "RETRY", "MUSIC SELECT"};
@@ -1630,6 +1677,7 @@ void game_render(Game *g) {
         font_draw(r, "INPUT TIMING", 320, 843, 2.6f, (SDL_Color){255, 255, 255, 255}, 0);
         spr_tl(r, g1, "inputbar", 100, 895, 255);
         spr_tl(r, g1, "inputcursor", 285.0f - 20.4f * (float)g->opt->input_timing, 876, 255);
+        view_playfield(r, false);
     }
 }
 

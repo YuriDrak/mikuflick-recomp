@@ -27,7 +27,7 @@ Ready-made builds are on the [latest release](https://github.com/YuriDrak/mikufl
 - Streaming MPEG-1 video and two ADX audio tracks (vocals + backing) decoded directly from the original `.usm` files by built-in decoders (no FFmpeg needed).
 - Result screen with ranks and the per-key FLICK RESULT page; RESULTS / RECORDS (from the title's crown) with your best score per song and difficulty; a persistent local save file.
 - Mouse and multi-touch flick input, keyboard equivalents for every screen, input-timing calibration, fullscreen and volume controls.
-- Any screen shape: the original 2:3 layout stays centred (keys exactly where they were on iOS), and the bars on wide monitors show a blurred copy of the video or menu (on phones: black during a song, a dim blur of the menu elsewhere).
+- Any screen shape: the original 2:3 layout stays centred (keys exactly where they were on iOS), and the bars on wide monitors show a blurred copy of the video or menu (on phones: black during a song, a dim blur of the menu elsewhere). On tall screens, songs use the original iPhone 5 16:9 layout (OPTIONS → DISPLAY → 16:9 ASPECT), rendered at the screen's own resolution.
 - DLC songs: the 63 songs of the 21 DLC packs, from an IPA that includes them, or downloaded one pack at a time from the DLC page. See [DLC songs](#dlc-songs).
 - Android app (APK) built from the same C sources: touch, Back button, pause when the app is left. The IPA import and DLC page are native Android screens. See [`android/README.md`](android/README.md).
 - iOS app built from the same C sources: the IPA import (with the Files picker) and DLC page are native UIKit screens; scene-based lifecycle. See [`ios/README.md`](ios/README.md).
