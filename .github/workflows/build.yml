@@ -56,7 +56,9 @@ jobs:
 
   ios:
     name: iOS (unsigned IPA)
-    runs-on: macos-26
+    # macos-15: the GA arm64 image; the macos-26 preview image often had no runner free (job never started)
+    runs-on: macos-15
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Cache SDL sources
