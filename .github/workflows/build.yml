@@ -67,6 +67,14 @@ jobs:
         with:
           path: ios/build/deps
           key: ios-deps-${{ hashFiles('android/SHA256SUMS', 'ios/App/fetch-deps.sh') }}
+      - name: Select Xcode 26
+        # the app uses iOS 26 SDK APIs (UIGlassContainerEffect, UIWindowSceneGeometry.coordinateSpace);
+        # macos-15 images default to Xcode 16 but ship Xcode 26 alongside
+        run: |
+          x=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          [ -n "$x" ] || { echo "no Xcode 26 on this image:"; ls -d /Applications/Xcode*.app; exit 1; }
+          sudo xcode-select -s "$x/Contents/Developer"
+          xcodebuild -version
       - name: Build
         run: make -C ios device CONFIG=Release
       - name: Stage app
