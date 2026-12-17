@@ -56,8 +56,9 @@ jobs:
 
   ios:
     name: iOS (unsigned IPA)
-    # macos-15: the GA arm64 image; the macos-26 preview image often had no runner free (job never started)
-    runs-on: macos-15
+    # Intel image: in Dec 2026 jobs on the arm64 images (macos-26, macos-15) were never picked up
+    # ("not acquired by Runner of type hosted", arm64 capacity); the iOS build is a cross-compile either way
+    runs-on: macos-15-intel
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
